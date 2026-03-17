@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Domain Expansion - 無量空処</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: #000;
+    overflow: hidden;
+    color: #fff;
+    width: 100vw;
+    height: 100vh;
+    cursor: default;
+    user-select: none;
+  }
+
+  canvas {
+    position: fixed;
+    top: 0; left: 0;
+    z-index: 0;
+  }
+
+  .start-zone {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 20;
+    cursor: pointer;
+  }
+
+  .screen-shake { animation: shake 0.6s ease-out; }
+  @keyframes shake {
+    0%, 100% { transform: translate(0); }
+    10% { transform: translate(-8px, 6px); }
+    20% { transform: translate(8px, -4px); }
+    30% { transform: translate(-6px, 8px); }
+    40% { transform: translate(6px, -6px); }
+    50% { transform: translate(-4px, 4px); }
+    60% { transform: translate(4px, -2px); }
+    70% { transform: translate(-2px, 2px); }
+    80% { transform: translate(2px, -1px); }
+  }
+
+  .domain-circle {
+    position: fixed;
+    border-radius: 50%;
+    border: 2px solid rgba(139, 92, 246, 0.8);
+    box-shadow: 0 0 30px rgba(139, 92, 246, 0.4), inset 0 0 30px rgba(139, 92, 246, 0.1);
+    pointer-events: none;
+    z-index: 5;
+    opacity: 0;
+  }
+
+  .flash-overlay {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    background: radial-gradient(circle, rgba(255,255,255,0.9), rgba(139, 92, 246, 0.4) 60%, transparent 80%);
+    z-index: 6;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.15s;
+  }
+
+  .cosmic-bg {
+    position: fixed;
+    top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+    opacity: 0;
+    transition: opacity 2s;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse at 30% 20%, rgba(88, 28, 135, 0.15) 0%, transparent 50%),
+      radial-gradient(ellipse at 70% 80%, rgba(49, 46, 129, 0.15) 0%, transparent 50%),
+      radial-gradient(ellipse at 50% 50%, rgba(76, 29, 149, 0.1) 0%, transparent 60%);
+  }
+  .cosmic-bg.visible { opacity: 1; }
+
+  /* --- Parallax mouse glow --- */
+  .mouse-glow {
+    position: fixed;
+    width: 400px; height: 400px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(139,92,246,0.25) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 7;
+    transform: translate(-50%, -50%);
+    opacity: 0;
+    transition: opacity 0.5s;
+    mix-blend-mode: screen;
+  }
+  .mouse-glow.visible { opacity: 1; }
+
+  /* --- Phase images (video-like slideshow) --- */
+  .phase-img {
+    position: fixed;
+    top: -30px; left: -30px;
+    width: calc(100% + 60px); height: calc(100% + 60px);
+    object-fit: cover;
+    z-index: 3;
+    opacity: 0;
+    pointer-events: none;
+    will-change: transform;
+    transition: opacity 0.5s;
+  }
+
+  /* Zoom/filter via animation on scale wrapper — transform set by JS parallax */
+  #ph1.active {
+    opacity: 1;
+    animation: ph1Zoom 3.5s ease-in-out forwards, ph1Filter 3.5s ease-in-out forwards;
+  }
+  @keyframes ph1Zoom { 0% { scale: 1; } 100% { scale: 1.2; } }
+  @keyframes ph1Filter { 0% { filter: brightness(1.2); } 100% { filter: brightness(1); } }
+
+  #ph2.active {
+    opacity: 1;
+    animation: ph2Zoom 3s ease-in-out forwards, ph2Filter 3s ease-in-out forwards;
+  }
+  @keyframes ph2Zoom { 0% { scale: 1; } 50% { scale: 1.15; } 100% { scale: 1.2; } }
+  @keyframes ph2Filter { 0% { filter: brightness(0.8); } 50% { filter: brightness(1.3); } 100% { filter: brightness(0.3); } }
+
+  #ph3.active {
+    opacity: 1;
+    animation: ph3Zoom 2.5s ease-out forwards, ph3Filter 2.5s ease-out forwards;
+  }
+  @keyframes ph3Zoom { 0% { scale: 1.3; } 20% { scale: 1.05; } 100% { scale: 1.1; } }
+  @keyframes ph3Filter { 0% { filter: brightness(2); } 20% { filter: brightness(1); } 100% { filter: brightness(0.9); } }
+
+  #ph4.active {
+    opacity: 1;
+    animation: ph4Zoom 3s ease-in-out forwards, ph4Filter 3s ease-in-out forwards;
+  }
+  @keyframes ph4Zoom { 0% { scale: 1; } 100% { scale: 1.15; } }
+  @keyframes ph4Filter { 0% { filter: brightness(0.5); } 30% { filter: brightness(1); } 100% { filter: brightness(0.8); } }
+
+  #ph5.active {
+    opacity: 1;
+    animation: ph5Zoom 3s ease-out forwards, ph5Filter 3s ease-out forwards;
+  }
+  @keyframes ph5Zoom { 0% { scale: 1.2; } 30% { scale: 1; } 100% { scale: 1.05; } }
+  @keyframes ph5Filter { 0% { filter: brightness(3); } 30% { filter: brightness(1.2); } 100% { filter: brightness(1); } }
+
+  .phase-img.fade-out {
+    transition: opacity 0.6s ease-out;
+    opacity: 0 !important;
+  }
+</style>
+</head>
+<body>
+
+<canvas id="canvas"></canvas>
+<img id="ph1" class="phase-img" src="phase1.jpg" alt="">
+<img id="ph2" class="phase-img" src="phase2.jpg" alt="">
+<img id="ph3" class="phase-img" src="phase3.jpg" alt="">
+<img id="ph4" class="phase-img" src="phase4.jpg" alt="">
+<img id="ph5" class="phase-img" src="phase5.jpg" alt="">
+<div class="mouse-glow" id="mouseGlow"></div>
+<div class="flash-overlay" id="flash"></div>
+<div class="cosmic-bg" id="cosmic"></div>
+<div class="start-zone" id="startZone"></div>
+
+<script>
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const flash = document.getElementById('flash');
+const cosmic = document.getElementById('cosmic');
+const startZone = document.getElementById('startZone');
+const imgs = [
+  document.getElementById('ph1'),
+  document.getElementById('ph2'),
+  document.getElementById('ph3'),
+  document.getElementById('ph4'),
+  document.getElementById('ph5')
+];
+
+const mouseGlow = document.getElementById('mouseGlow');
+let W, H, particles = [], phase = 0, domainActive = false, domainTime = 0;
+let mouseX = 0.5, mouseY = 0.5; // normalized 0-1
+
+function resize() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+}
+window.addEventListener('resize', resize);
+resize();
+
+// --- Audio ---
+const bgm = new Audio('Sound Re-Design_ Domain Expansion_ Infinite Void - [Jujutsu Kaisen S2].mp3');
+bgm.loop = false;
+
+function playBGM() {
+  bgm.currentTime = 0;
+  bgm.play().catch(e => console.warn('Audio play failed:', e));
+}
+function stopBGM() { bgm.pause(); bgm.currentTime = 0; }
+
+// --- Particles ---
+class Particle {
+  constructor(o = {}) {
+    this.x = o.x ?? Math.random() * W;
+    this.y = o.y ?? Math.random() * H;
+    this.vx = o.vx ?? (Math.random() - 0.5) * 0.5;
+    this.vy = o.vy ?? (Math.random() - 0.5) * 0.5;
+    this.r = o.r ?? Math.random() * 2 + 0.5;
+    this.life = o.life ?? Infinity;
+    this.maxLife = this.life;
+    const c = ['rgba(139,92,246,','rgba(167,139,250,','rgba(196,181,253,','rgba(255,255,255,'];
+    this.col = o.color ?? c[Math.floor(Math.random() * c.length)];
+    this.alpha = o.alpha ?? (Math.random() * 0.5 + 0.3);
+    this.pulse = Math.random() * Math.PI * 2;
+    this.ps = Math.random() * 0.03 + 0.01;
+  }
+  update() {
+    this.x += this.vx; this.y += this.vy; this.pulse += this.ps;
+    if (this.life !== Infinity) { this.life--; this.alpha = Math.max(0, (this.life / this.maxLife) * 0.8); }
+    if (this.x < -10) this.x = W + 10; if (this.x > W + 10) this.x = -10;
+    if (this.y < -10) this.y = H + 10; if (this.y > H + 10) this.y = -10;
+  }
+  draw() {
+    const a = this.alpha * (0.6 + 0.4 * Math.sin(this.pulse));
+    ctx.beginPath(); ctx.arc(this.x, this.y, this.r, 0, Math.PI * 2);
+    ctx.fillStyle = this.col + a + ')'; ctx.fill();
+    if (this.r > 1) {
+      ctx.beginPath(); ctx.arc(this.x, this.y, this.r * 3, 0, Math.PI * 2);
+      ctx.fillStyle = this.col + (a * 0.15) + ')'; ctx.fill();
+    }
+  }
+}
+
+function initParticles(n = 80) { particles = []; for (let i = 0; i < n; i++) particles.push(new Particle()); }
+function burst(cx, cy, n = 120) {
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * Math.PI * 2, s = Math.random() * 6 + 2;
+    particles.push(new Particle({ x: cx, y: cy, vx: Math.cos(a)*s, vy: Math.sin(a)*s, r: Math.random()*3+1, life: Math.floor(Math.random()*80+40), alpha: 0.9 }));
+  }
+}
+
+function spawnCircle(cx, cy) {
+  const el = document.createElement('div');
+  el.className = 'domain-circle';
+  el.style.cssText = `left:${cx}px;top:${cy}px;width:0;height:0;transform:translate(-50%,-50%)`;
+  document.body.appendChild(el);
+  let size = 0, op = 0.9;
+  const max = Math.max(W, H) * 2.5;
+  (function ex() {
+    size += (max - size) * 0.04; op -= 0.008;
+    el.style.width = el.style.height = size + 'px';
+    el.style.opacity = Math.max(0, op);
+    op > 0 ? requestAnimationFrame(ex) : el.remove();
+  })();
+}
+
+// --- Domain void ---
+function drawVoid() {
+  if (!domainActive) return;
+  domainTime += 0.01;
+  ctx.save(); ctx.globalAlpha = 0.08; ctx.strokeStyle = '#7c3aed'; ctx.lineWidth = 0.5;
+  const g = 60, ox = (domainTime*20)%g, oy = (domainTime*15)%g;
+  for (let x = -g+ox; x < W+g; x += g) { ctx.beginPath(); ctx.moveTo(x,0); ctx.lineTo(x,H); ctx.stroke(); }
+  for (let y = -g+oy; y < H+g; y += g) { ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); }
+  ctx.restore();
+  ctx.save();
+  for (let i = 0; i < 5; i++) {
+    const r = (domainTime*80+i*120)%600, a = Math.max(0, 0.12-r/5000);
+    ctx.beginPath(); ctx.arc(W/2,H/2,r,0,Math.PI*2);
+    ctx.strokeStyle = `rgba(139,92,246,${a})`; ctx.lineWidth = 1; ctx.stroke();
+  }
+  ctx.restore();
+}
+
+// --- Main loop ---
+function loop() {
+  ctx.clearRect(0, 0, W, H);
+  drawVoid();
+  particles = particles.filter(p => p.life > 0);
+  for (const p of particles) { p.update(); p.draw(); }
+  requestAnimationFrame(loop);
+}
+
+// --- Helpers ---
+function flashScreen(v = 0.6, ms = 400) {
+  flash.style.opacity = v;
+  setTimeout(() => flash.style.opacity = 0, ms);
+}
+function shakeScreen() {
+  document.body.classList.add('screen-shake');
+  setTimeout(() => document.body.classList.remove('screen-shake'), 600);
+}
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+// Show a phase image (hide others first)
+function showImg(index) {
+  imgs.forEach((img, i) => {
+    if (i === index) {
+      img.classList.remove('fade-out');
+      img.classList.add('active');
+    } else {
+      img.classList.remove('active');
+      img.classList.add('fade-out');
+    }
+  });
+}
+function hideAllImgs() {
+  imgs.forEach(img => {
+    img.classList.remove('active', 'fade-out');
+  });
+}
+
+// --- Sequence: 5 images like a video ---
+async function startSequence() {
+  if (phase !== 0) return;
+  phase = 1;
+  startZone.style.display = 'none';
+  hideAllImgs();
+  playBGM();
+  mouseGlow.classList.add('visible');
+
+  // 1: Domain explosion (Gojo center, light burst) — slow zoom
+  showImg(0);
+  await sleep(3500);
+
+  // 2: Close-up eyes glowing — zoom + darken
+  phase = 2;
+  flashScreen(0.6, 250);
+  showImg(1);
+  await sleep(3000);
+
+  // 3: Gojo smiling, hands together — flash reveal
+  phase = 3;
+  flashScreen(1, 350);
+  shakeScreen();
+  burst(W/2, H/2, 150);
+  showImg(2);
+  await sleep(2500);
+
+  // 4: People shocked in domain — eerie fade
+  phase = 4;
+  showImg(3);
+  spawnCircle(W/2, H/2);
+  await sleep(3000);
+
+  // 5: Domain full power, bright light — explosive reveal
+  phase = 5;
+  flashScreen(1, 500);
+  shakeScreen();
+  burst(W/2, H/2, 200);
+  spawnCircle(W/2, H/2);
+  setTimeout(() => spawnCircle(W/2, H/2), 300);
+  showImg(4);
+  await sleep(3500);
+
+  // End: fade to domain void
+  phase = 6;
+  hideAllImgs();
+  mouseGlow.classList.remove('visible');
+  domainActive = true;
+  cosmic.classList.add('visible');
+  flashScreen(0.5, 600);
+  burst(W/2, H/2, 100);
+
+  for (let i = 0; i < 60; i++) {
+    particles.push(new Particle({ r: Math.random()*1.5+0.3, alpha: Math.random()*0.3+0.1 }));
+  }
+
+  await sleep(2000);
+  phase = 99;
+  startZone.style.display = '';
+}
+
+function resetAll() {
+  phase = 0;
+  domainActive = false;
+  domainTime = 0;
+  stopBGM();
+  hideAllImgs();
+  mouseGlow.classList.remove('visible');
+  cosmic.classList.remove('visible');
+  flash.style.opacity = 0;
+  document.querySelectorAll('.domain-circle').forEach(el => el.remove());
+  initParticles(80);
+}
+
+// --- Events ---
+startZone.addEventListener('click', () => {
+  if (phase === 0) startSequence();
+  else if (phase === 99) { resetAll(); startSequence(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    if (phase === 0) startSequence();
+    else if (phase === 99) { resetAll(); startSequence(); }
+  }
+});
+
+// --- Parallax mouse tracking ---
+document.addEventListener('mousemove', e => {
+  mouseX = e.clientX / W;
+  mouseY = e.clientY / H;
+  // Move glow
+  mouseGlow.style.left = e.clientX + 'px';
+  mouseGlow.style.top = e.clientY + 'px';
+});
+
+// Touch support
+document.addEventListener('touchmove', e => {
+  const t = e.touches[0];
+  mouseX = t.clientX / W;
+  mouseY = t.clientY / H;
+  mouseGlow.style.left = t.clientX + 'px';
+  mouseGlow.style.top = t.clientY + 'px';
+}, { passive: true });
+
+// Parallax loop — smoothly moves active phase image based on mouse
+let pxTarget = { x: 0, y: 0 }, pxCurrent = { x: 0, y: 0 };
+function parallaxLoop() {
+  // Target offset based on mouse (max +-25px)
+  pxTarget.x = (mouseX - 0.5) * -50;
+  pxTarget.y = (mouseY - 0.5) * -50;
+  // Smooth lerp
+  pxCurrent.x += (pxTarget.x - pxCurrent.x) * 0.08;
+  pxCurrent.y += (pxTarget.y - pxCurrent.y) * 0.08;
+
+  imgs.forEach(img => {
+    if (img.classList.contains('active')) {
+      const base = getComputedStyle(img).transform;
+      img.style.transform = `translate(${pxCurrent.x}px, ${pxCurrent.y}px)`;
+    }
+  });
+
+  requestAnimationFrame(parallaxLoop);
+}
+parallaxLoop();
+
+// --- Init ---
+initParticles(80);
+loop();
+</script>
+</body>
+</html>
